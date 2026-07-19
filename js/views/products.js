@@ -1,5 +1,5 @@
 import { h, setChildren, toast, modal, fmtNum } from "../util.js";
-import { searchItems } from "../rakuten.js";
+import { searchItems, itemCodeFromUrl } from "../rakuten.js";
 import { addRequest, loadRequests } from "../data.js";
 import { activeAccount } from "../store.js";
 
@@ -9,7 +9,7 @@ let lastResults = null;
 export async function renderProducts(container, rerender) {
   const account = activeAccount();
 
-  const input = h("input", { type: "search", placeholder: "キーワードで楽天を検索（例: ベビーカー 扇風機）", value: lastKeyword });
+  const input = h("input", { type: "search", placeholder: "キーワード or 商品URLで楽天を検索", value: lastKeyword });
   const searchBtn = h("button", { class: "btn primary", onclick: doSearch }, "検索");
   input.addEventListener("keydown", (e) => { if (e.key === "Enter") doSearch(); });
   const resultsEl = h("div", {});
@@ -21,7 +21,18 @@ export async function renderProducts(container, rerender) {
     searchBtn.disabled = true;
     setChildren(resultsEl, h("div", { class: "spinner" }, "検索中…"));
     try {
-      const items = await searchItems(kw);
+      const isUrl = /^https?:\/\//.test(kw);
+      const itemCode = isUrl ? itemCodeFromUrl(kw) : null;
+      if (isUrl && !itemCode) {
+        // 商品が特定できないURL（短縮リンク等）はURLのままClaudeに照合を依頼できる
+        setChildren(resultsEl, urlFallback(kw, "このURLからは商品を特定できませんでした（item.rakuten.co.jp形式のURLなら特定できます）"));
+        return;
+      }
+      const items = await searchItems(kw, itemCode ? { itemCode } : {});
+      if (isUrl && items.length === 0) {
+        setChildren(resultsEl, urlFallback(kw, "楽天APIでこの商品が見つかりませんでした"));
+        return;
+      }
       items.sort((a, b) => (b.rate ?? 0) - (a.rate ?? 0));
       lastResults = items;
       drawResults(items);
@@ -30,6 +41,28 @@ export async function renderProducts(container, rerender) {
     } finally {
       searchBtn.disabled = false;
     }
+  }
+
+  function urlFallback(url, message) {
+    return h("div", { class: "card" },
+      h("div", { class: "notice warning", style: "margin-top:0;" }, message),
+      h("p", { style: "font-size:12px;color:var(--text-3);word-break:break-all;margin:0 0 10px;" }, url),
+      h("button", { class: "btn primary full", onclick: async (e) => {
+        e.target.disabled = true;
+        try {
+          await addRequest(account, {
+            type: "product",
+            text: "商品URL指定。Claude側で楽天APIと照合して商品情報を確定すること",
+            product: { name: "（URL指定・未照合）", url, itemUrl: url },
+          });
+          toast("URLのまま依頼を登録しました。次回の投稿作成時にClaudeが照合します");
+          rerender();
+        } catch (err) {
+          toast(err.message, true);
+          e.target.disabled = false;
+        }
+      }}, "このURLのまま投稿案を依頼する"),
+    );
   }
 
   function drawResults(items) {
@@ -142,7 +175,7 @@ export async function renderProducts(container, rerender) {
         ? h("div", { class: "empty" }, "リクエストはまだありません")
         : list.map((r) =>
             h("div", { class: "row" },
-              h("span", { style: "font-size:15px;" }, r.type === "screenshot" ? "🖼" : r.type === "product" ? "🛍" : "💬"),
+              h("span", { style: "font-size:15px;" }, r.type === "screenshot" ? "🖼" : r.type === "product" ? "🛍" : r.type === "alternative" ? "♻️" : "💬"),
               h("div", { style: "flex:1;min-width:0;" },
                 h("div", { class: "row-text" }, r.text || r.product?.name || "（指示なし）"),
                 h("div", { style: "font-size:11px;color:var(--text-3);" }, r.created_at),

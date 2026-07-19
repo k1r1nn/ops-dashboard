@@ -1,7 +1,7 @@
 import { h, setChildren, toast, confirmDialog, nowJstString } from "../util.js";
 import { loadQueue, transition } from "../data.js";
 import { activeAccount } from "../store.js";
-import { postSections, whenLabel, openPostEditor, imagePicker } from "../postui.js";
+import { postSections, whenLabel, openPostEditor, openRejectDialog, imagePicker } from "../postui.js";
 
 export async function renderApprove(container, rerender) {
   const account = activeAccount();
@@ -25,7 +25,7 @@ function draftCard(item, rerender) {
   let busy = false;
   const approveBtn = h("button", { class: "btn primary", style: "flex:2;", onclick: onApprove }, "この1件を承認");
   const editBtn = h("button", { class: "btn", onclick: () => openPostEditor(item, rerender) }, "修正");
-  const rejectBtn = h("button", { class: "btn danger-text", onclick: onReject }, "却下");
+  const rejectBtn = h("button", { class: "btn danger-text", onclick: () => { if (!busy) openRejectDialog(item, rerender); } }, "却下");
 
   // 候補画像があれば選択式ピッカー、なければ従来の画像表示
   const candidates = item.image_candidates || [];
@@ -58,20 +58,6 @@ function draftCard(item, rerender) {
       toast(err.message, true);
       busy = false;
       approveBtn.disabled = false;
-    }
-  }
-
-  async function onReject() {
-    if (busy) return;
-    if (!(await confirmDialog("却下しますか？", "この案はキャンセル扱いになり、投稿されません", "却下する"))) return;
-    busy = true;
-    try {
-      await transition(activeAccount(), item, "reject");
-      toast("却下しました");
-      rerender();
-    } catch (err) {
-      toast(err.message, true);
-      busy = false;
     }
   }
 

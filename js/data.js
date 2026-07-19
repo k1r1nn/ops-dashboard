@@ -98,6 +98,8 @@ export async function transition(account, item, action, edits = {}) {
   } else {
     target.canceled_at = now;
     target.canceled_reason = action === "reject" ? "web_reject" : "web_cancel";
+    if (edits.reject_reason) target.reject_reason = edits.reject_reason;
+    if (edits.alternative_requested) target.alternative_requested = true;
   }
   const label = { approve: "承認", reject: "却下", cancel: "キャンセル" }[action];
   const res = await saveQueue(account, items, sha, `web: 投稿を${label}（${target.scheduled_at}）`);
@@ -138,7 +140,7 @@ export async function retime(account, item, newScheduledAt) {
   return target;
 }
 
-export async function addRequest(account, { type, text, product, imageDataUrls = [] }) {
+export async function addRequest(account, { type, text, product, post, imageDataUrls = [] }) {
   const id = uid("req");
   const images = [];
   if (!getSettings().demo) {
@@ -156,6 +158,7 @@ export async function addRequest(account, { type, text, product, imageDataUrls =
     type,
     text: text || "",
     product: product || null,
+    post: post || null,
     images,
     status: "open",
     processed_at: null,

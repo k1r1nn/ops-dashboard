@@ -1,5 +1,5 @@
-import { h, setChildren, modal, toast, confirmDialog, relativeDay, datePart, timePart, isLocked, parseJst, formatJst, fmtNum } from "./util.js";
-import { transition, retime, updateDraft } from "./data.js";
+import { h, setChildren, modal, toast, confirmDialog, relativeDay, datePart, timePart, isLocked, parseJst, formatJst, fmtNum, firstLine } from "./util.js";
+import { transition, retime, updateDraft, addRequest } from "./data.js";
 import { activeAccount } from "./store.js";
 
 export const STATUS_LABEL = {
@@ -122,11 +122,7 @@ export function openPostDetail(item, onChanged) {
         }
       }}, "承認"),
       h("button", { class: "btn", onclick: () => { m.close(); openPostEditor(item, onChanged); } }, "修正"),
-      h("button", { class: "btn danger-text", onclick: async () => {
-        if (await confirmDialog("却下しますか？", "この案はキャンセル扱いになります", "却下する")) {
-          await run("却下", () => transition(account, item, "reject"));
-        }
-      }}, "却下"),
+      h("button", { class: "btn danger-text", onclick: () => { m.close(); openRejectDialog(item, onChanged); } }, "却下"),
     );
   } else if (item.status === "pending" && !locked) {
     actions.push(
@@ -150,8 +146,65 @@ export function openPostDetail(item, onChanged) {
       h("span", { style: "font-size:12.5px;color:var(--text-2);" }, whenLabel(item)),
     ),
     locked ? h("div", { class: "notice warning" }, "投稿予定時刻の15分前を過ぎているため操作できません（自動投稿との衝突防止）") : null,
+    item.reject_reason ? h("div", { class: "notice danger" }, `却下理由: ${item.reject_reason}${item.alternative_requested ? "（代替案を依頼済み）" : ""}`) : null,
     postSections(item),
     actions.length > 0 ? h("div", { class: "btn-row" }, actions) : null,
+  ));
+}
+
+// 却下ダイアログ。理由の記録（→lessons.md経由で次回生成に反映）と代替案依頼をここで受ける
+export function openRejectDialog(item, onChanged) {
+  const account = activeAccount();
+  const reasonArea = h("textarea", { style: "min-height:70px;", placeholder: "例: 1行目が弱い／この商品はもう紹介済み／機能説明っぽい" });
+  const altCheck = h("input", { type: "checkbox" });
+  let busy = false;
+
+  async function doReject() {
+    if (busy) return;
+    busy = true;
+    const reason = reasonArea.value.trim();
+    const wantAlt = altCheck.checked;
+    try {
+      await transition(account, item, "reject", {
+        reject_reason: reason,
+        alternative_requested: wantAlt,
+      });
+      if (wantAlt) {
+        await addRequest(account, {
+          type: "alternative",
+          text: reason,
+          post: {
+            scheduled_at: item.scheduled_at,
+            post_type: item.post_type || "",
+            formula: item.formula || "",
+            text: item.text || "",
+            comment_immediate: item.comment_immediate || "",
+            comment: item.comment || "",
+          },
+        });
+        toast("却下し、代替案を依頼しました。次回の投稿作成時に届きます");
+      } else {
+        toast("却下しました");
+      }
+      m.close();
+      onChanged?.();
+    } catch (err) {
+      toast(err.message, true);
+      busy = false;
+    }
+  }
+
+  const m = modal(h("div", {},
+    h("h2", {}, "却下"),
+    h("p", { style: "font-size:13px;color:var(--text-2);margin:0 0 10px;" }, `「${firstLine(item.text).slice(0, 30)}…」をキャンセル扱いにします`),
+    h("label", { class: "field" }, h("span", {}, "却下理由（次回以降の投稿に反映されます）"), reasonArea),
+    h("label", { style: "display:flex;align-items:center;gap:8px;font-size:13.5px;margin:0 0 4px;cursor:pointer;" },
+      altCheck, "この枠の代替案の作成をClaudeに依頼する"),
+    h("div", { class: "notice info" }, "理由はlessons.md（失敗の記録）に取り込まれ、次回の生成から避けられます。代替案の依頼は次回のデイリー運用で処理されます"),
+    h("div", { class: "btn-row" },
+      h("button", { class: "btn", onclick: () => m.close() }, "やめる"),
+      h("button", { class: "btn danger-text", style: "border-color:var(--danger);", onclick: doReject }, "却下する"),
+    ),
   ));
 }
 

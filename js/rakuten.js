@@ -2,19 +2,28 @@ import { getSettings } from "./store.js";
 
 const API = "https://openapi.rakuten.co.jp/ichibams/api/IchibaItem/Search/20260701";
 
-export async function searchItems(keyword, { sort = "standard", hits = 15 } = {}) {
+// 商品ページURL（アフィリンク経由含む）から itemCode（shopCode:itemCode）を取り出す。対応外URLはnull
+export function itemCodeFromUrl(url) {
+  let s = url;
+  try { s = decodeURIComponent(url); } catch { /* デコード不能でもそのまま照合 */ }
+  const m = s.match(/item\.rakuten\.co\.jp\/([\w.-]+)\/([\w.-]+)/);
+  return m ? `${m[1]}:${m[2]}` : null;
+}
+
+export async function searchItems(keyword, { sort = "standard", hits = 15, itemCode = null } = {}) {
   const { rakuten, demo } = getSettings();
-  if (demo) return demoItems(keyword);
+  if (demo) return demoItems(itemCode || keyword);
   if (!rakuten.appId || !rakuten.accessKey) {
     throw new Error("楽天APIのアプリID・アクセスキーが未設定です。設定画面で入力してください");
   }
   const params = new URLSearchParams({
     applicationId: rakuten.appId,
-    keyword,
     hits: String(hits),
     sort,
     formatVersion: "2",
   });
+  if (itemCode) params.set("itemCode", itemCode);
+  else params.set("keyword", keyword);
   if (rakuten.affiliateId) params.set("affiliateId", rakuten.affiliateId);
   const res = await fetch(`${API}?${params}`, { headers: { accessKey: rakuten.accessKey } });
   const data = await res.json().catch(() => ({}));

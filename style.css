@@ -36,7 +36,8 @@
   }
 }
 * { box-sizing: border-box; }
-html, body { margin: 0; padding: 0; }
+/* overflow-x: iOSで入力フォーカス時に自動ズーム→横ズレが起きるのを防ぐ保険（本命は入力欄の16px指定） */
+html, body { margin: 0; padding: 0; overflow-x: hidden; }
 body {
   background: var(--bg);
   color: var(--text);
@@ -156,10 +157,11 @@ button.btn.full { width: 100%; }
 button.btn:disabled { opacity: .5; cursor: default; }
 .btn-row { display: flex; gap: 8px; margin-top: 12px; }
 .btn-row .btn { flex: 1; }
-input[type="text"], input[type="password"], input[type="datetime-local"], input[type="search"], textarea, select {
-  width: 100%; border: 1px solid var(--border); border-radius: 8px;
+input[type="text"], input[type="password"], input[type="datetime-local"], input[type="search"], input[type="url"], textarea, select {
+  width: 100%; max-width: 100%; border: 1px solid var(--border); border-radius: 8px;
   background: var(--surface); color: var(--text);
-  padding: 9px 11px; font-size: 14px; font-family: inherit;
+  padding: 9px 11px; font-size: 16px; font-family: inherit;
+  /* 16px未満だとiOS Safariがフォーカス時に自動ズームして画面幅がズレるため16px固定 */
 }
 textarea { resize: vertical; min-height: 90px; }
 label.field { display: block; margin-bottom: 12px; font-size: 12px; color: var(--text-2); }
