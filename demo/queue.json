@@ -34,9 +34,20 @@
     "scheduled_at": "2026-07-20 07:45",
     "post_type": "アフィリ",
     "formula": "体験談型",
-    "text": "（デモ）保育園の送りで会うパパさんの抱っこ紐についてたアレ、聞いたら夏の神アイテムでした。\n\n背中に風が通るから着いた頃の汗だくがなくなるやつです！",
-    "comment": "（デモ）お昼寝起きの背中サラサラでした\nhttps://example.com/demo4 PR",
-    "image_urls": [],
+    "text": "（デモ）保育園の送りで会うパパさんの抱っこ紐についてたアレ、聞いたら夏の神アイテムでした。\n\n背中に風が通るから、",
+    "comment_immediate": "（デモ）着いた頃の汗だくがなくなって、お昼寝起きの背中もサラサラでした…！",
+    "comment": "（デモ）これです👇\nhttps://example.com/demo4 PR",
+    "image_urls": [
+      "https://placehold.co/600x600/e8f0fc/2563c4?text=1",
+      "https://placehold.co/600x600/e3f3ea/1a7f4e?text=2"
+    ],
+    "image_candidates": [
+      "https://placehold.co/600x600/e8f0fc/2563c4?text=1",
+      "https://placehold.co/600x600/e3f3ea/1a7f4e?text=2",
+      "https://placehold.co/600x600/fbf0da/a3660a?text=3",
+      "https://placehold.co/600x600/fbe9e7/b3261e?text=4",
+      "https://placehold.co/600x600/ececea/6b6b66?text=5"
+    ],
     "status": "draft"
   },
   {

@@ -83,7 +83,10 @@ export async function transition(account, item, action, edits = {}) {
   }
   if (edits.text != null) target.text = edits.text;
   if (edits.comment != null) target.comment = edits.comment;
+  if (edits.comment_immediate != null) target.comment_immediate = edits.comment_immediate;
   if (edits.scheduled_at != null) target.scheduled_at = edits.scheduled_at;
+  if (edits.image_urls != null) target.image_urls = edits.image_urls;
+  if (edits.image_selection != null) target.image_selection = edits.image_selection;
   if (isLocked(target) && t.to === "pending") {
     throw new Error("予定時刻が近すぎます。15分以上あとの時刻にしてください");
   }
@@ -110,6 +113,7 @@ export async function updateDraft(account, item, edits) {
   }
   if (edits.text != null) target.text = edits.text;
   if (edits.comment != null) target.comment = edits.comment;
+  if (edits.comment_immediate != null) target.comment_immediate = edits.comment_immediate;
   if (edits.scheduled_at != null) target.scheduled_at = edits.scheduled_at;
   await saveQueue(account, items, sha, `web: 下書きを修正（${target.scheduled_at}）`);
   return target;

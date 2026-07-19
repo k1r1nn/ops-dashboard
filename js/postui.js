@@ -1,4 +1,4 @@
-import { h, modal, toast, confirmDialog, relativeDay, datePart, timePart, isLocked, parseJst, formatJst, fmtNum } from "./util.js";
+import { h, setChildren, modal, toast, confirmDialog, relativeDay, datePart, timePart, isLocked, parseJst, formatJst, fmtNum } from "./util.js";
 import { transition, retime, updateDraft } from "./data.js";
 import { activeAccount } from "./store.js";
 
@@ -43,20 +43,59 @@ function fromDatetimeLocal(v) {
   return v ? v.replace("T", " ").slice(0, 16) : "";
 }
 
-export function postSections(item) {
+export function postSections(item, { noImages = false } = {}) {
   const frag = [];
   frag.push(h("div", { class: "section-label" }, "本文"));
   frag.push(h("p", { class: "post-body" }, item.text || "（本文なし）"));
   const imgs = item.image_urls || [];
-  if (imgs.length > 0) {
+  if (!noImages && imgs.length > 0) {
     frag.push(h("div", { class: "section-label" }, `添付画像（${imgs.length}枚）`));
     frag.push(imageStrip(imgs));
   }
+  const hasBoth = item.comment_immediate && item.comment;
+  if (item.comment_immediate) {
+    frag.push(h("div", { class: "section-label" }, hasBoth ? "コメント欄①（本文の続き・同時投稿）" : "コメント欄（本文の続き・同時投稿）"));
+    frag.push(h("div", { class: "comment-box" }, item.comment_immediate));
+  }
   if (item.comment) {
-    frag.push(h("div", { class: "section-label" }, "コメント欄"));
+    const gated = /https?:\/\//.test(item.comment) ? "views1,000到達で自動投稿" : "自動投稿";
+    frag.push(h("div", { class: "section-label" }, hasBoth ? `コメント欄②（${gated}）` : `コメント欄（${gated}）`));
     frag.push(h("div", { class: "comment-box" }, item.comment));
   }
   return frag;
+}
+
+// 画像候補ピッカー。タップで選択/解除、選択順がそのまま投稿の添付順になる
+export function imagePicker(item) {
+  const candidates = item.image_candidates || [];
+  const selected = (item.image_urls || []).filter((u) => candidates.includes(u));
+  const grid = h("div", { class: "img-pick" });
+
+  function render() {
+    setChildren(grid, candidates.map((u) => {
+      const order = selected.indexOf(u);
+      return h("div", {
+        class: "img-pick-cell" + (order >= 0 ? " sel" : ""),
+        onclick: () => {
+          const idx = selected.indexOf(u);
+          if (idx >= 0) selected.splice(idx, 1);
+          else selected.push(u);
+          render();
+        },
+      },
+        h("img", { src: u, loading: "lazy", alt: "候補画像", onerror: (e) => { e.target.closest(".img-pick-cell").style.display = "none"; } }),
+        order >= 0 ? h("span", { class: "img-pick-num" }, String(order + 1)) : null,
+        h("span", { class: "img-pick-zoom", onclick: (e) => { e.stopPropagation(); window.open(u, "_blank"); } }, "🔍"),
+      );
+    }));
+  }
+  render();
+
+  const el = h("div", {},
+    h("div", { class: "section-label" }, `画像を選ぶ（候補${candidates.length}枚・タップで選択、番号の順に添付）`),
+    grid,
+  );
+  return { el, getSelection: () => selected.slice() };
 }
 
 export function openPostDetail(item, onChanged) {
@@ -119,6 +158,7 @@ export function openPostDetail(item, onChanged) {
 export function openPostEditor(item, onChanged) {
   const account = activeAccount();
   const textArea = h("textarea", {}, item.text || "");
+  const commentImmArea = h("textarea", { style: "min-height:60px;" }, item.comment_immediate || "");
   const commentArea = h("textarea", { style: "min-height:70px;" }, item.comment || "");
   const timeInput = h("input", { type: "datetime-local", value: toDatetimeLocal(item.scheduled_at) });
   let busy = false;
@@ -128,6 +168,7 @@ export function openPostEditor(item, onChanged) {
     busy = true;
     const edits = {
       text: textArea.value,
+      comment_immediate: commentImmArea.value,
       comment: commentArea.value,
       scheduled_at: fromDatetimeLocal(timeInput.value),
     };
@@ -151,7 +192,8 @@ export function openPostEditor(item, onChanged) {
   const m = modal(h("div", {},
     h("h2", {}, "下書きを修正"),
     h("label", { class: "field" }, h("span", {}, "本文"), textArea),
-    h("label", { class: "field" }, h("span", {}, "コメント欄（アフィリンク含む）"), commentArea),
+    h("label", { class: "field" }, h("span", {}, "コメント欄①（本文の続き・同時投稿。リンク禁止）"), commentImmArea),
+    h("label", { class: "field" }, h("span", {}, "コメント欄②（アフィリンク含む）"), commentArea),
     h("label", { class: "field" }, h("span", {}, "予約時刻"), timeInput),
     h("div", { class: "btn-row" },
       h("button", { class: "btn", onclick: () => save(false) }, "保存のみ"),

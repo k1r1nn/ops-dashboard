@@ -1,7 +1,7 @@
-import { h, setChildren, toast, confirmDialog } from "../util.js";
+import { h, setChildren, toast, confirmDialog, nowJstString } from "../util.js";
 import { loadQueue, transition } from "../data.js";
 import { activeAccount } from "../store.js";
-import { postSections, whenLabel, openPostEditor } from "../postui.js";
+import { postSections, whenLabel, openPostEditor, imagePicker } from "../postui.js";
 
 export async function renderApprove(container, rerender) {
   const account = activeAccount();
@@ -27,13 +27,31 @@ function draftCard(item, rerender) {
   const editBtn = h("button", { class: "btn", onclick: () => openPostEditor(item, rerender) }, "修正");
   const rejectBtn = h("button", { class: "btn danger-text", onclick: onReject }, "却下");
 
+  // 候補画像があれば選択式ピッカー、なければ従来の画像表示
+  const candidates = item.image_candidates || [];
+  const picker = candidates.length > 0 ? imagePicker(item) : null;
+
   async function onApprove() {
     if (busy) return;
-    if (!(await confirmDialog("承認しますか？", `${whenLabel(item)} に予約されます。\n承認後は予約時刻に自動投稿されます`))) return;
+    const edits = {};
+    if (picker) {
+      const chosen = picker.getSelection();
+      if (chosen.length === 0 && (item.image_urls || []).length > 0) {
+        toast("画像を1枚以上選んでください（全部外す場合は「修正」から）", true);
+        return;
+      }
+      edits.image_urls = chosen;
+      edits.image_selection = {
+        chosen,
+        rejected: candidates.filter((u) => !chosen.includes(u)),
+        decided_at: nowJstString(),
+      };
+    }
+    if (!(await confirmDialog("承認しますか？", `${whenLabel(item)} に予約されます。\n承認後は予約時刻に自動投稿されます${picker ? `\n添付画像: ${edits.image_urls.length}枚（選択順）` : ""}`))) return;
     busy = true;
     approveBtn.disabled = true;
     try {
-      await transition(activeAccount(), item, "approve");
+      await transition(activeAccount(), item, "approve", edits);
       toast("承認しました。予約に登録されています");
       rerender();
     } catch (err) {
@@ -66,7 +84,8 @@ function draftCard(item, rerender) {
       h("div", { style: "display:flex;gap:6px;flex-wrap:wrap;" }, meta),
       h("span", { style: "font-size:12.5px;color:var(--text-2);" }, `🕐 ${whenLabel(item)}`),
     ),
-    postSections(item),
+    postSections(item, { noImages: !!picker }),
+    picker ? picker.el : null,
     h("div", { class: "btn-row" }, approveBtn, editBtn, rejectBtn),
   );
 }
