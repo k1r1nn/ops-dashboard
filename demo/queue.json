@@ -58,5 +58,16 @@
     "comment": "",
     "image_urls": [],
     "status": "draft"
+  },
+  {
+    "scheduled_at": "2026-07-20 17:45",
+    "post_type": "アフィリ",
+    "formula": "体験談型",
+    "text": "（デモ）検疫で停止された投稿の例です、",
+    "comment": "（デモ）リンクはこちら\nhttps://example.com/demo-held",
+    "image_urls": [],
+    "status": "held",
+    "held_at": "2026-07-20 03:40",
+    "held_reason": "validation: リンク付きcommentに開示表記（PR/ＰＲ/広告/プロモーションのいずれか）がない（ステマ規制・凍結リスク） / 本文が読点・三点リーダで切れている（続きがコメント欄にある構成）のにcomment_immediateがない"
   }
 ]

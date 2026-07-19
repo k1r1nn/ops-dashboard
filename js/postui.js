@@ -147,6 +147,8 @@ export function openPostDetail(item, onChanged) {
     ),
     locked ? h("div", { class: "notice warning" }, "投稿予定時刻の15分前を過ぎているため操作できません（自動投稿との衝突防止）") : null,
     item.reject_reason ? h("div", { class: "notice danger" }, `却下理由: ${item.reject_reason}${item.alternative_requested ? "（代替案を依頼済み）" : ""}`) : null,
+    item.held_reason ? h("div", { class: "notice danger" }, `停止理由: ${item.held_reason}`) : null,
+    item.failed_reason ? h("div", { class: "notice danger" }, `失敗理由: ${item.failed_reason}`) : null,
     postSections(item),
     actions.length > 0 ? h("div", { class: "btn-row" }, actions) : null,
   ));
@@ -225,6 +227,19 @@ export function openPostEditor(item, onChanged) {
       comment: commentArea.value,
       scheduled_at: fromDatetimeLocal(timeInput.value),
     };
+    // サーバー側の検疫（validate_queue.py）と同じ基準の入口チェック。
+    // ここで通しても承認後の検疫でheldになり投稿されないため、その場で気づけるようにする
+    if (edits.comment_immediate.includes("http")) {
+      toast("コメント欄①にリンク（http）は入れられません。リンクはコメント欄②へ（自動投稿側でブロックされ尻切れになります）", true);
+      busy = false;
+      return;
+    }
+    if (/https?:\/\//.test(edits.comment) && !/(PR|ＰＲ|広告|プロモーション)/.test(edits.comment)) {
+      if (!(await confirmDialog("開示表記がありません", "コメント欄②にリンクがありますがPR表記が見当たりません。このままだと検疫で投稿が停止されます。戻って直すことをおすすめします", "このまま保存"))) {
+        busy = false;
+        return;
+      }
+    }
     try {
       if (alsoApprove) {
         if (!(await confirmDialog("修正して承認しますか？", `${edits.scheduled_at} に予約されます`))) { busy = false; return; }
