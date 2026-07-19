@@ -1,0 +1,186 @@
+import { h, modal, toast, confirmDialog, relativeDay, datePart, timePart, isLocked, parseJst, formatJst, fmtNum } from "./util.js";
+import { transition, retime, updateDraft } from "./data.js";
+import { activeAccount } from "./store.js";
+
+export const STATUS_LABEL = {
+  draft: ["承認待ち", "warning"],
+  pending: ["予約中", "accent"],
+  posted: ["投稿済み", "success"],
+  canceled: ["キャンセル", ""],
+  held: ["停止中", "danger"],
+  failed: ["失敗", "danger"],
+  expired: ["失効", ""],
+  skipped_duplicate: ["重複スキップ", ""],
+};
+
+export function statusPill(status) {
+  const [label, tone] = STATUS_LABEL[status] || [status, ""];
+  return h("span", { class: `pill ${tone}` }, label);
+}
+
+export function imageStrip(urls) {
+  if (!urls || urls.length === 0) return null;
+  return h("div", { class: "img-strip" },
+    urls.map((u) =>
+      h("img", {
+        src: u, loading: "lazy", alt: "投稿画像",
+        onerror: (e) => { e.target.style.display = "none"; },
+        onclick: () => window.open(u, "_blank"),
+      }),
+    ),
+  );
+}
+
+export function whenLabel(item) {
+  return `${relativeDay(datePart(item.scheduled_at))} ${timePart(item.scheduled_at)}`;
+}
+
+function toDatetimeLocal(str) {
+  return str ? str.replace(" ", "T") : "";
+}
+
+function fromDatetimeLocal(v) {
+  return v ? v.replace("T", " ").slice(0, 16) : "";
+}
+
+export function postSections(item) {
+  const frag = [];
+  frag.push(h("div", { class: "section-label" }, "本文"));
+  frag.push(h("p", { class: "post-body" }, item.text || "（本文なし）"));
+  const imgs = item.image_urls || [];
+  if (imgs.length > 0) {
+    frag.push(h("div", { class: "section-label" }, `添付画像（${imgs.length}枚）`));
+    frag.push(imageStrip(imgs));
+  }
+  if (item.comment) {
+    frag.push(h("div", { class: "section-label" }, "コメント欄"));
+    frag.push(h("div", { class: "comment-box" }, item.comment));
+  }
+  return frag;
+}
+
+export function openPostDetail(item, onChanged) {
+  const account = activeAccount();
+  const locked = item.status === "pending" && isLocked(item);
+  const actions = [];
+
+  async function run(label, fn) {
+    try {
+      await fn();
+      toast(`${label}しました`);
+      m.close();
+      onChanged?.();
+    } catch (err) {
+      toast(err.message, true);
+    }
+  }
+
+  if (item.status === "draft") {
+    actions.push(
+      h("button", { class: "btn primary", onclick: async () => {
+        if (await confirmDialog("承認しますか？", `${whenLabel(item)} に予約されます。\n承認後は予約時刻に自動投稿されます`)) {
+          await run("承認", () => transition(account, item, "approve"));
+        }
+      }}, "承認"),
+      h("button", { class: "btn", onclick: () => { m.close(); openPostEditor(item, onChanged); } }, "修正"),
+      h("button", { class: "btn danger-text", onclick: async () => {
+        if (await confirmDialog("却下しますか？", "この案はキャンセル扱いになります", "却下する")) {
+          await run("却下", () => transition(account, item, "reject"));
+        }
+      }}, "却下"),
+    );
+  } else if (item.status === "pending" && !locked) {
+    actions.push(
+      h("button", { class: "btn", onclick: () => { m.close(); openRetime(item, onChanged); } }, "時刻変更"),
+      h("button", { class: "btn danger-text", onclick: async () => {
+        if (await confirmDialog("予約をキャンセルしますか？", `${whenLabel(item)} の予約を取り消します`, "キャンセルする")) {
+          await run("キャンセル", () => transition(account, item, "cancel"));
+        }
+      }}, "予約キャンセル"),
+    );
+  }
+
+  const meta = [];
+  if (item.post_type) meta.push(h("span", { class: "pill accent" }, item.post_type));
+  if (item.formula) meta.push(h("span", { class: "pill" }, item.formula));
+  if (item.posted_at) meta.push(h("span", { class: "pill" }, `投稿 ${item.posted_at.slice(5, 16)}`));
+
+  const m = modal(h("div", {},
+    h("div", { style: "display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;" },
+      h("div", { style: "display:flex;gap:6px;flex-wrap:wrap;" }, statusPill(item.status), meta),
+      h("span", { style: "font-size:12.5px;color:var(--text-2);" }, whenLabel(item)),
+    ),
+    locked ? h("div", { class: "notice warning" }, "投稿予定時刻の15分前を過ぎているため操作できません（自動投稿との衝突防止）") : null,
+    postSections(item),
+    actions.length > 0 ? h("div", { class: "btn-row" }, actions) : null,
+  ));
+}
+
+export function openPostEditor(item, onChanged) {
+  const account = activeAccount();
+  const textArea = h("textarea", {}, item.text || "");
+  const commentArea = h("textarea", { style: "min-height:70px;" }, item.comment || "");
+  const timeInput = h("input", { type: "datetime-local", value: toDatetimeLocal(item.scheduled_at) });
+  let busy = false;
+
+  async function save(alsoApprove) {
+    if (busy) return;
+    busy = true;
+    const edits = {
+      text: textArea.value,
+      comment: commentArea.value,
+      scheduled_at: fromDatetimeLocal(timeInput.value),
+    };
+    try {
+      if (alsoApprove) {
+        if (!(await confirmDialog("修正して承認しますか？", `${edits.scheduled_at} に予約されます`))) { busy = false; return; }
+        await transition(account, item, "approve", edits);
+        toast("修正して承認しました");
+      } else {
+        await updateDraft(account, item, edits);
+        toast("下書きを保存しました");
+      }
+      m.close();
+      onChanged?.();
+    } catch (err) {
+      toast(err.message, true);
+      busy = false;
+    }
+  }
+
+  const m = modal(h("div", {},
+    h("h2", {}, "下書きを修正"),
+    h("label", { class: "field" }, h("span", {}, "本文"), textArea),
+    h("label", { class: "field" }, h("span", {}, "コメント欄（アフィリンク含む）"), commentArea),
+    h("label", { class: "field" }, h("span", {}, "予約時刻"), timeInput),
+    h("div", { class: "btn-row" },
+      h("button", { class: "btn", onclick: () => save(false) }, "保存のみ"),
+      h("button", { class: "btn primary", onclick: () => save(true) }, "保存して承認"),
+    ),
+  ));
+}
+
+export function openRetime(item, onChanged) {
+  const account = activeAccount();
+  const timeInput = h("input", { type: "datetime-local", value: toDatetimeLocal(item.scheduled_at) });
+  let busy = false;
+  const m = modal(h("div", {},
+    h("h2", {}, "予約時刻を変更"),
+    h("label", { class: "field" }, h("span", {}, "新しい時刻（15分以上あと）"), timeInput),
+    h("div", { class: "btn-row" },
+      h("button", { class: "btn primary", onclick: async () => {
+        if (busy) return;
+        busy = true;
+        try {
+          await retime(account, item, fromDatetimeLocal(timeInput.value));
+          toast("時刻を変更しました");
+          m.close();
+          onChanged?.();
+        } catch (err) {
+          toast(err.message, true);
+          busy = false;
+        }
+      }}, "変更する"),
+    ),
+  ));
+}

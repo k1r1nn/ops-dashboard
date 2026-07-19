@@ -1,0 +1,51 @@
+[
+  {
+    "scheduled_at": "2026-07-19 08:10",
+    "post_type": "アフィリ",
+    "formula": "体験談型",
+    "text": "（デモ）朝の支度でバタバタしてたら、子どもが自分で靴下履けるようになってて感動した話。\n\nきっかけはこの補助グッズでした！",
+    "comment": "（デモ）気になる人はこちら\nhttps://example.com/demo1 PR",
+    "image_urls": [],
+    "status": "posted",
+    "posted_at": "2026-07-19 08:11",
+    "post_id": "demo1"
+  },
+  {
+    "scheduled_at": "2026-07-19 12:30",
+    "post_type": "共感",
+    "formula": "あるある型",
+    "text": "（デモ）お昼寝タイミングが5分ずれるだけで午後の予定が全部崩れるの、うちだけですか…？",
+    "comment": "",
+    "image_urls": [],
+    "status": "posted",
+    "posted_at": "2026-07-19 12:31",
+    "post_id": "demo2"
+  },
+  {
+    "scheduled_at": "2026-07-19 21:45",
+    "post_type": "アフィリ",
+    "formula": "発見型",
+    "text": "（デモ）寝かしつけ後のリビング、これ1つで片付け終わるようになりました。",
+    "comment": "（デモ）これです\nhttps://example.com/demo3 PR",
+    "image_urls": [],
+    "status": "pending"
+  },
+  {
+    "scheduled_at": "2026-07-20 07:45",
+    "post_type": "アフィリ",
+    "formula": "体験談型",
+    "text": "（デモ）保育園の送りで会うパパさんの抱っこ紐についてたアレ、聞いたら夏の神アイテムでした。\n\n背中に風が通るから着いた頃の汗だくがなくなるやつです！",
+    "comment": "（デモ）お昼寝起きの背中サラサラでした\nhttps://example.com/demo4 PR",
+    "image_urls": [],
+    "status": "draft"
+  },
+  {
+    "scheduled_at": "2026-07-20 12:30",
+    "post_type": "共感",
+    "formula": "あるある型",
+    "text": "（デモ）寝かしつけで一緒に寝落ちした夜に限って、洗い物がシンクに山盛りなんですよね…",
+    "comment": "",
+    "image_urls": [],
+    "status": "draft"
+  }
+]
