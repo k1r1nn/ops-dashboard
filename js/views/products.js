@@ -1,4 +1,4 @@
-import { h, toast, modal, fmtNum } from "../util.js";
+import { h, setChildren, toast, modal, fmtNum } from "../util.js";
 import { searchItems } from "../rakuten.js";
 import { addRequest, loadRequests } from "../data.js";
 import { activeAccount } from "../store.js";
@@ -19,21 +19,21 @@ export async function renderProducts(container, rerender) {
     if (!kw) return;
     lastKeyword = kw;
     searchBtn.disabled = true;
-    resultsEl.replaceChildren(h("div", { class: "spinner" }, "検索中…"));
+    setChildren(resultsEl, h("div", { class: "spinner" }, "検索中…"));
     try {
       const items = await searchItems(kw);
       items.sort((a, b) => (b.rate ?? 0) - (a.rate ?? 0));
       lastResults = items;
       drawResults(items);
     } catch (err) {
-      resultsEl.replaceChildren(h("div", { class: "notice danger" }, err.message));
+      setChildren(resultsEl, h("div", { class: "notice danger" }, err.message));
     } finally {
       searchBtn.disabled = false;
     }
   }
 
   function drawResults(items) {
-    resultsEl.replaceChildren(
+    setChildren(resultsEl, 
       h("div", { class: "section-label" }, `${items.length}件・料率が高い順`),
       items.map((p) => productCard(p)),
     );
@@ -137,7 +137,7 @@ export async function renderProducts(container, rerender) {
   const reqListEl = h("div", { class: "card" }, h("div", { class: "spinner" }, "読み込み中…"));
   loadRequests(account).then(({ items }) => {
     const list = [...items].reverse().slice(0, 20);
-    reqListEl.replaceChildren(
+    setChildren(reqListEl, 
       list.length === 0
         ? h("div", { class: "empty" }, "リクエストはまだありません")
         : list.map((r) =>
@@ -154,10 +154,10 @@ export async function renderProducts(container, rerender) {
           ),
     );
   }).catch((err) => {
-    reqListEl.replaceChildren(h("div", { class: "notice danger" }, err.message));
+    setChildren(reqListEl, h("div", { class: "notice danger" }, err.message));
   });
 
-  container.replaceChildren(
+  setChildren(container, 
     h("h2", {}, "商品"),
     h("div", { style: "display:flex;gap:8px;margin-bottom:10px;" }, input, searchBtn),
     resultsEl,

@@ -1,4 +1,4 @@
-import { h, toast } from "./util.js";
+import { h, setChildren, toast } from "./util.js";
 import { getSettings, saveSettings, activeAccount, isConfigured } from "./store.js";
 import { loadQueue } from "./data.js";
 import { renderToday } from "./views/today.js";
@@ -26,7 +26,7 @@ if (!VIEWS[currentTab]) currentTab = "today";
 
 function renderChips() {
   const s = getSettings();
-  chipsEl.replaceChildren(
+  setChildren(chipsEl, 
     s.accounts.map((a) =>
       h("button", {
         class: `chip${a.id === s.activeAccountId ? " active" : ""}`,
@@ -69,11 +69,11 @@ async function render() {
   document.getElementById("app-header").style.display = "";
   nav.querySelectorAll("button").forEach((b) => b.classList.toggle("active", b.dataset.tab === currentTab));
   location.hash = currentTab;
-  main.replaceChildren(h("div", { class: "spinner" }, "読み込み中…"));
+  setChildren(main, h("div", { class: "spinner" }, "読み込み中…"));
   try {
     await VIEWS[currentTab](main, render);
   } catch (err) {
-    main.replaceChildren(
+    setChildren(main, 
       h("div", { class: "notice danger" }, err.message),
       h("button", { class: "btn full", onclick: render }, "再読み込み"),
     );

@@ -1,4 +1,4 @@
-import { h, toast, uid } from "../util.js";
+import { h, setChildren, toast, uid } from "../util.js";
 import { getSettings, saveSettings } from "../store.js";
 
 export function renderSettings(container, onSaved, firstRun = false) {
@@ -12,7 +12,7 @@ export function renderSettings(container, onSaved, firstRun = false) {
 
   const accountsEl = h("div", {});
   function drawAccounts() {
-    accountsEl.replaceChildren(
+    setChildren(accountsEl, 
       accounts.map((a, i) =>
         h("div", { class: "card" },
           h("div", { style: "display:flex;gap:8px;" },
@@ -65,7 +65,7 @@ export function renderSettings(container, onSaved, firstRun = false) {
     onSaved();
   }
 
-  container.replaceChildren(
+  setChildren(container, 
     h("h2", {}, firstRun ? "はじめに設定" : "設定"),
     firstRun
       ? h("div", { class: "notice info" }, "このダッシュボードはあなたのGitHubリポジトリと直接通信します。トークン・設定はこの端末のブラウザ内にだけ保存され、外部サーバーには送信されません")

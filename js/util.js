@@ -15,6 +15,14 @@ export function h(tag, attrs = {}, ...children) {
   return el;
 }
 
+export function setChildren(el, ...children) {
+  el.replaceChildren();
+  for (const c of children.flat(Infinity)) {
+    if (c == null || c === false) continue;
+    el.append(c.nodeType ? c : document.createTextNode(c));
+  }
+}
+
 export function toast(message, isError = false) {
   const area = document.getElementById("toast-area");
   const el = h("div", { class: `toast${isError ? " error" : ""}` }, message);
@@ -38,6 +46,7 @@ export function modal(contentEl, { onClose } = {}) {
 
 export function confirmDialog(title, body, okLabel = "実行する") {
   return new Promise((resolve) => {
+    let settled = false;
     const content = h("div", {},
       h("h2", {}, title),
       h("p", { style: "font-size:13.5px;color:var(--text-2);white-space:pre-wrap;" }, body),
@@ -46,10 +55,12 @@ export function confirmDialog(title, body, okLabel = "実行する") {
         h("button", { class: "btn primary", onclick: () => done(true) }, okLabel),
       ),
     );
-    const m = modal(content, { onClose: () => resolve(false) });
+    const m = modal(content, { onClose: () => done(false) });
     function done(ok) {
-      m.close();
+      if (settled) return;
+      settled = true;
       resolve(ok);
+      m.close();
     }
   });
 }

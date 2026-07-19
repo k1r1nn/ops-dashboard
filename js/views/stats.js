@@ -1,4 +1,4 @@
-import { h, fmtNum, jstToday, parseJst, firstLine } from "../util.js";
+import { h, setChildren, fmtNum, jstToday, parseJst, firstLine } from "../util.js";
 import { loadLog } from "../data.js";
 import { activeAccount } from "../store.js";
 import { modal } from "../util.js";
@@ -73,7 +73,7 @@ export async function renderStats(container) {
     ));
   }
 
-  container.replaceChildren(
+  setChildren(container, 
     h("h2", {}, "実績"),
     h("div", { class: "tiles" },
       h("div", { class: "tile" },

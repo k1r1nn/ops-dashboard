@@ -1,4 +1,4 @@
-import { h, jstToday, datePart, timePart, firstLine } from "../util.js";
+import { h, setChildren, jstToday, datePart, timePart, firstLine } from "../util.js";
 import { loadQueue } from "../data.js";
 import { activeAccount } from "../store.js";
 import { openPostDetail, statusPill } from "../postui.js";
@@ -20,7 +20,7 @@ export async function renderToday(container, rerender) {
   const drafts = items.filter((x) => x.status === "draft").length;
   const pendingAll = items.filter((x) => x.status === "pending").length;
 
-  container.replaceChildren(
+  setChildren(container, 
     h("h2", {}, "今日"),
     h("div", { class: "tiles" },
       h("div", { class: "tile" },

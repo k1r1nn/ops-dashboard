@@ -1,4 +1,4 @@
-import { h, relativeDay, datePart, timePart, firstLine, isLocked } from "../util.js";
+import { h, setChildren, relativeDay, datePart, timePart, firstLine, isLocked } from "../util.js";
 import { loadQueue } from "../data.js";
 import { activeAccount } from "../store.js";
 import { openPostDetail, statusPill } from "../postui.js";
@@ -23,7 +23,7 @@ export async function renderQueue(container, rerender) {
       .sort((a, b) => (b.scheduled_at || "").localeCompare(a.scheduled_at || ""));
     if (currentFilter === "scheduled") list.reverse();
 
-    listEl.replaceChildren(
+    setChildren(listEl, 
       list.length === 0
         ? h("div", { class: "empty" }, "該当する投稿はありません")
         : list.map((item) =>
@@ -50,6 +50,6 @@ export async function renderQueue(container, rerender) {
   );
   const listEl = h("div", { class: "card" });
 
-  container.replaceChildren(h("h2", {}, "キュー"), pills, listEl);
+  setChildren(container, h("h2", {}, "キュー"), pills, listEl);
   draw();
 }

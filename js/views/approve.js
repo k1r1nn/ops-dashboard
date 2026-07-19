@@ -1,4 +1,4 @@
-import { h, toast, confirmDialog } from "../util.js";
+import { h, setChildren, toast, confirmDialog } from "../util.js";
 import { loadQueue, transition } from "../data.js";
 import { activeAccount } from "../store.js";
 import { postSections, whenLabel, openPostEditor } from "../postui.js";
@@ -10,7 +10,7 @@ export async function renderApprove(container, rerender) {
     .filter((x) => x.status === "draft")
     .sort((a, b) => a.scheduled_at.localeCompare(b.scheduled_at));
 
-  container.replaceChildren(
+  setChildren(container, 
     h("h2", {}, "承認 ", drafts.length > 0 ? h("span", { class: "pill warning" }, `${drafts.length}件待ち`) : null),
     drafts.length === 0
       ? h("div", { class: "empty" }, "承認待ちの投稿案はありません")
