@@ -106,18 +106,29 @@ export async function transition(account, item, action, edits = {}) {
   return { item: target, sha: res.sha };
 }
 
-export async function updateDraft(account, item, edits) {
+// draft（承認前）とpending（承認後）の両方を修正できる。
+// pendingはActionsが触りうるため±15分ロックを修正前後の時刻両方に適用する
+export async function updatePost(account, item, edits) {
+  if (item.status === "pending" && isLocked(item)) {
+    throw new Error("投稿予定時刻の15分前を過ぎているため修正できません");
+  }
   const { items, sha } = await loadQueue(account);
   const idx = findItem(items, item);
   const target = items[idx];
-  if (target.status !== "draft") {
+  if (!["draft", "pending"].includes(target.status) || target.status !== item.status) {
     throw new Error(`状態が変わっています（${target.status}）。再読み込みしてください`);
   }
   if (edits.text != null) target.text = edits.text;
   if (edits.comment != null) target.comment = edits.comment;
   if (edits.comment_immediate != null) target.comment_immediate = edits.comment_immediate;
   if (edits.scheduled_at != null) target.scheduled_at = edits.scheduled_at;
-  await saveQueue(account, items, sha, `web: 下書きを修正（${target.scheduled_at}）`);
+  if (edits.image_urls != null) target.image_urls = edits.image_urls;
+  if (edits.image_selection != null) target.image_selection = edits.image_selection;
+  if (target.status === "pending" && isLocked(target)) {
+    throw new Error("新しい時刻が近すぎます。15分以上あとの時刻にしてください");
+  }
+  const label = target.status === "pending" ? "予約中の投稿を修正" : "下書きを修正";
+  await saveQueue(account, items, sha, `web: ${label}（${target.scheduled_at}）`);
   return target;
 }
 

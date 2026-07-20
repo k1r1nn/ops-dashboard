@@ -1,5 +1,5 @@
-import { h, setChildren, modal, toast, confirmDialog, relativeDay, datePart, timePart, isLocked, parseJst, formatJst, fmtNum, firstLine } from "./util.js";
-import { transition, retime, updateDraft, addRequest } from "./data.js";
+import { h, setChildren, modal, toast, confirmDialog, relativeDay, datePart, timePart, isLocked, parseJst, formatJst, fmtNum, firstLine, nowJstString } from "./util.js";
+import { transition, retime, updatePost, addRequest } from "./data.js";
 import { activeAccount } from "./store.js";
 
 export const STATUS_LABEL = {
@@ -126,6 +126,7 @@ export function openPostDetail(item, onChanged) {
     );
   } else if (item.status === "pending" && !locked) {
     actions.push(
+      h("button", { class: "btn", onclick: () => { m.close(); openPostEditor(item, onChanged); } }, "修正"),
       h("button", { class: "btn", onclick: () => { m.close(); openRetime(item, onChanged); } }, "時刻変更"),
       h("button", { class: "btn danger-text", onclick: async () => {
         if (await confirmDialog("予約をキャンセルしますか？", `${whenLabel(item)} の予約を取り消します`, "キャンセルする")) {
@@ -212,10 +213,14 @@ export function openRejectDialog(item, onChanged) {
 
 export function openPostEditor(item, onChanged) {
   const account = activeAccount();
+  const isPending = item.status === "pending";
   const textArea = h("textarea", {}, item.text || "");
   const commentImmArea = h("textarea", { style: "min-height:60px;" }, item.comment_immediate || "");
   const commentArea = h("textarea", { style: "min-height:70px;" }, item.comment || "");
   const timeInput = h("input", { type: "datetime-local", value: toDatetimeLocal(item.scheduled_at) });
+  // 候補画像があれば編集時にも選び直せる（承認後の画像差し替え用）
+  const candidates = item.image_candidates || [];
+  const picker = candidates.length > 0 ? imagePicker(item) : null;
   let busy = false;
 
   async function save(alsoApprove) {
@@ -227,6 +232,21 @@ export function openPostEditor(item, onChanged) {
       comment: commentArea.value,
       scheduled_at: fromDatetimeLocal(timeInput.value),
     };
+    if (picker) {
+      const chosen = picker.getSelection();
+      if (chosen.length === 0 && (item.image_urls || []).length > 0) {
+        if (!(await confirmDialog("画像なしで保存しますか？", "画像を1枚も選んでいません。画像なしの投稿になります", "画像なしで保存"))) {
+          busy = false;
+          return;
+        }
+      }
+      edits.image_urls = chosen;
+      edits.image_selection = {
+        chosen,
+        rejected: candidates.filter((u) => !chosen.includes(u)),
+        decided_at: nowJstString(),
+      };
+    }
     // サーバー側の検疫（validate_queue.py）と同じ基準の入口チェック。
     // ここで通しても承認後の検疫でheldになり投稿されないため、その場で気づけるようにする
     if (edits.comment_immediate.includes("http")) {
@@ -246,8 +266,8 @@ export function openPostEditor(item, onChanged) {
         await transition(account, item, "approve", edits);
         toast("修正して承認しました");
       } else {
-        await updateDraft(account, item, edits);
-        toast("下書きを保存しました");
+        await updatePost(account, item, edits);
+        toast(isPending ? "予約中の投稿を修正しました（予約は維持）" : "下書きを保存しました");
       }
       m.close();
       onChanged?.();
@@ -258,14 +278,20 @@ export function openPostEditor(item, onChanged) {
   }
 
   const m = modal(h("div", {},
-    h("h2", {}, "下書きを修正"),
+    h("h2", {}, isPending ? "予約中の投稿を修正" : "下書きを修正"),
+    isPending ? h("div", { class: "notice info" }, "承認済みの予約です。保存すると予約は維持されたまま内容が更新されます（投稿15分前まで修正可）") : null,
     h("label", { class: "field" }, h("span", {}, "本文"), textArea),
     h("label", { class: "field" }, h("span", {}, "コメント欄①（本文の続き・同時投稿。リンク禁止）"), commentImmArea),
     h("label", { class: "field" }, h("span", {}, "コメント欄②（アフィリンク含む）"), commentArea),
     h("label", { class: "field" }, h("span", {}, "予約時刻"), timeInput),
+    picker ? picker.el : null,
     h("div", { class: "btn-row" },
-      h("button", { class: "btn", onclick: () => save(false) }, "保存のみ"),
-      h("button", { class: "btn primary", onclick: () => save(true) }, "保存して承認"),
+      isPending
+        ? h("button", { class: "btn primary", onclick: () => save(false) }, "保存する（予約は維持）")
+        : [
+            h("button", { class: "btn", onclick: () => save(false) }, "保存のみ"),
+            h("button", { class: "btn primary", onclick: () => save(true) }, "保存して承認"),
+          ],
     ),
   ));
 }

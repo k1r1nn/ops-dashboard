@@ -22,13 +22,22 @@
     "post_id": "demo2"
   },
   {
-    "scheduled_at": "2026-07-19 21:45",
+    "scheduled_at": "2026-07-25 20:00",
     "post_type": "アフィリ",
     "formula": "発見型",
     "text": "（デモ）寝かしつけ後のリビング、これ1つで片付け終わるようになりました。",
     "comment": "（デモ）これです\nhttps://example.com/demo3 PR",
-    "image_urls": [],
-    "status": "pending"
+    "image_urls": [
+      "https://placehold.co/600x600/e8f0fc/2563c4?text=1"
+    ],
+    "status": "pending",
+    "image_candidates": [
+      "https://placehold.co/600x600/e8f0fc/2563c4?text=1",
+      "https://placehold.co/600x600/e3f3ea/1a7f4e?text=2",
+      "https://placehold.co/600x600/fbf0da/a3660a?text=3",
+      "https://placehold.co/600x600/fbe9e7/b3261e?text=4",
+      "https://placehold.co/600x600/ececea/6b6b66?text=5"
+    ]
   },
   {
     "scheduled_at": "2026-07-20 07:45",
