@@ -1,7 +1,7 @@
 import { h, setChildren, toast, confirmDialog, nowJstString } from "../util.js";
 import { loadQueue, transition } from "../data.js";
 import { activeAccount } from "../store.js";
-import { postSections, whenLabel, openPostEditor, openRejectDialog, imagePicker } from "../postui.js";
+import { postSections, whenLabel, openPostEditor, openRejectDialog, imagePicker, passesChecks } from "../postui.js";
 
 export async function renderApprove(container, rerender) {
   const account = activeAccount();
@@ -47,6 +47,13 @@ function draftCard(item, rerender) {
         decided_at: nowJstString(),
       };
     }
+    const passed = await passesChecks({
+      text: item.text || "",
+      commentImmediate: item.comment_immediate || "",
+      comment: item.comment || "",
+      imageCount: (edits.image_urls ?? item.image_urls ?? []).length,
+    }, "このまま承認");
+    if (!passed) return;
     if (!(await confirmDialog("承認しますか？", `${whenLabel(item)} に予約されます。\n承認後は予約時刻に自動投稿されます${picker ? `\n添付画像: ${edits.image_urls.length}枚（選択順）` : ""}`))) return;
     busy = true;
     approveBtn.disabled = true;

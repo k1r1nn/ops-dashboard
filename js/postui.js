@@ -1,6 +1,7 @@
 import { h, setChildren, modal, toast, confirmDialog, relativeDay, datePart, timePart, isLocked, parseJst, formatJst, fmtNum, firstLine, nowJstString } from "./util.js";
 import { transition, retime, updatePost, addRequest } from "./data.js";
 import { activeAccount } from "./store.js";
+import { platformOf, checkPost } from "./platform.js";
 
 export const STATUS_LABEL = {
   draft: ["承認待ち", "warning"],
@@ -44,6 +45,7 @@ function fromDatetimeLocal(v) {
 }
 
 export function postSections(item, { noImages = false } = {}) {
+  const p = platformOf(activeAccount());
   const frag = [];
   frag.push(h("div", { class: "section-label" }, "本文"));
   frag.push(h("p", { class: "post-body" }, item.text || "（本文なし）"));
@@ -54,12 +56,12 @@ export function postSections(item, { noImages = false } = {}) {
   }
   const hasBoth = item.comment_immediate && item.comment;
   if (item.comment_immediate) {
-    frag.push(h("div", { class: "section-label" }, hasBoth ? "コメント欄①（本文の続き・同時投稿）" : "コメント欄（本文の続き・同時投稿）"));
+    frag.push(h("div", { class: "section-label" }, `${hasBoth ? "コメント欄①" : "コメント欄"}（${p.comment1.note}）`));
     frag.push(h("div", { class: "comment-box" }, item.comment_immediate));
   }
   if (item.comment) {
-    const gated = /https?:\/\//.test(item.comment) ? "views1,000到達で自動投稿" : "自動投稿";
-    frag.push(h("div", { class: "section-label" }, hasBoth ? `コメント欄②（${gated}）` : `コメント欄（${gated}）`));
+    const gated = /https?:\/\//.test(item.comment) ? p.comment2.gatedNote : p.comment2.plainNote;
+    frag.push(h("div", { class: "section-label" }, `${hasBoth ? "コメント欄②" : "コメント欄"}（${gated}）`));
     frag.push(h("div", { class: "comment-box" }, item.comment));
   }
   return frag;
@@ -67,6 +69,7 @@ export function postSections(item, { noImages = false } = {}) {
 
 // 画像候補ピッカー。タップで選択/解除、選択順がそのまま投稿の添付順になる
 export function imagePicker(item) {
+  const p = platformOf(activeAccount());
   const candidates = item.image_candidates || [];
   const selected = (item.image_urls || []).filter((u) => candidates.includes(u));
   const grid = h("div", { class: "img-pick" });
@@ -92,7 +95,8 @@ export function imagePicker(item) {
   render();
 
   const el = h("div", {},
-    h("div", { class: "section-label" }, `画像を選ぶ（候補${candidates.length}枚・タップで選択、番号の順に添付）`),
+    h("div", { class: "section-label" },
+      `画像を選ぶ（候補${candidates.length}枚・タップで選択、番号の順に添付${p.imagesMin > 0 ? `・${p.imagesMin}〜${p.imagesMax}枚必須` : ""}）`),
     grid,
   );
   return { el, getSelection: () => selected.slice() };
@@ -117,6 +121,13 @@ export function openPostDetail(item, onChanged) {
   if (item.status === "draft") {
     actions.push(
       h("button", { class: "btn primary", onclick: async () => {
+        const passed = await passesChecks({
+          text: item.text || "",
+          commentImmediate: item.comment_immediate || "",
+          comment: item.comment || "",
+          imageCount: (item.image_urls || []).length,
+        }, "このまま承認");
+        if (!passed) return;
         if (await confirmDialog("承認しますか？", `${whenLabel(item)} に予約されます。\n承認後は予約時刻に自動投稿されます`)) {
           await run("承認", () => transition(account, item, "approve"));
         }
@@ -211,10 +222,35 @@ export function openRejectDialog(item, onChanged) {
   ));
 }
 
+// 入口チェックの実行。block は即中断、warn は確認ダイアログを出す。通過したら true。
+// サーバー側の検疫（validate_queue.py）で止まる前に、その場で気づけるようにするためのもの
+export async function passesChecks(fields, okLabel = "このまま保存") {
+  // fields.stage 未指定時は承認扱い（厳しい側）
+  const issues = checkPost(platformOf(activeAccount()), fields);
+  const blocking = issues.find((i) => i.level === "block");
+  if (blocking) {
+    toast(`${blocking.title}。${blocking.message}`, true);
+    return false;
+  }
+  for (const w of issues) {
+    if (!(await confirmDialog(w.title, w.message, okLabel))) return false;
+  }
+  return true;
+}
+
 export function openPostEditor(item, onChanged) {
   const account = activeAccount();
+  const p = platformOf(account);
   const isPending = item.status === "pending";
   const textArea = h("textarea", {}, item.text || "");
+  const counter = h("span", { class: "counter" });
+  function drawCounter() {
+    const n = [...textArea.value].length;
+    counter.textContent = `${n.toLocaleString("ja-JP")} / ${p.textLimit.toLocaleString("ja-JP")}`;
+    counter.classList.toggle("over", n > p.textLimit);
+  }
+  textArea.addEventListener("input", drawCounter);
+  drawCounter();
   const commentImmArea = h("textarea", { style: "min-height:60px;" }, item.comment_immediate || "");
   const commentArea = h("textarea", { style: "min-height:70px;" }, item.comment || "");
   const timeInput = h("input", { type: "datetime-local", value: toDatetimeLocal(item.scheduled_at) });
@@ -247,18 +283,16 @@ export function openPostEditor(item, onChanged) {
         decided_at: nowJstString(),
       };
     }
-    // サーバー側の検疫（validate_queue.py）と同じ基準の入口チェック。
-    // ここで通しても承認後の検疫でheldになり投稿されないため、その場で気づけるようにする
-    if (edits.comment_immediate.includes("http")) {
-      toast("コメント欄①にリンク（http）は入れられません。リンクはコメント欄②へ（自動投稿側でブロックされ尻切れになります）", true);
+    const passed = await passesChecks({
+      text: edits.text,
+      commentImmediate: edits.comment_immediate,
+      comment: edits.comment,
+      imageCount: (edits.image_urls ?? item.image_urls ?? []).length,
+      stage: alsoApprove ? "approve" : "save",
+    });
+    if (!passed) {
       busy = false;
       return;
-    }
-    if (/https?:\/\//.test(edits.comment) && !/(PR|ＰＲ|広告|プロモーション)/.test(edits.comment)) {
-      if (!(await confirmDialog("開示表記がありません", "コメント欄②にリンクがありますがPR表記が見当たりません。このままだと検疫で投稿が停止されます。戻って直すことをおすすめします", "このまま保存"))) {
-        busy = false;
-        return;
-      }
     }
     try {
       if (alsoApprove) {
@@ -280,9 +314,10 @@ export function openPostEditor(item, onChanged) {
   const m = modal(h("div", {},
     h("h2", {}, isPending ? "予約中の投稿を修正" : "下書きを修正"),
     isPending ? h("div", { class: "notice info" }, "承認済みの予約です。保存すると予約は維持されたまま内容が更新されます（投稿15分前まで修正可）") : null,
-    h("label", { class: "field" }, h("span", {}, "本文"), textArea),
-    h("label", { class: "field" }, h("span", {}, "コメント欄①（本文の続き・同時投稿。リンク禁止）"), commentImmArea),
-    h("label", { class: "field" }, h("span", {}, "コメント欄②（アフィリンク含む）"), commentArea),
+    h("label", { class: "field" },
+      h("span", { class: "field-head" }, h("span", {}, `本文（${p.label}）`), counter), textArea),
+    h("label", { class: "field" }, h("span", {}, `コメント欄①（${p.comment1.inputNote}）`), commentImmArea),
+    h("label", { class: "field" }, h("span", {}, `コメント欄②（${p.comment2.inputNote}）`), commentArea),
     h("label", { class: "field" }, h("span", {}, "予約時刻"), timeInput),
     picker ? picker.el : null,
     h("div", { class: "btn-row" },

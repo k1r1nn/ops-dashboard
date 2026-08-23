@@ -166,6 +166,9 @@ input[type="text"], input[type="password"], input[type="datetime-local"], input[
 textarea { resize: vertical; min-height: 90px; }
 label.field { display: block; margin-bottom: 12px; font-size: 12px; color: var(--text-2); }
 label.field > span { display: block; margin-bottom: 4px; }
+label.field > span.field-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.counter { font-size: 11px; color: var(--text-3); font-variant-numeric: tabular-nums; }
+.counter.over { color: var(--danger); font-weight: 600; }
 .notice { font-size: 12px; border-radius: 8px; padding: 9px 12px; margin: 10px 0; line-height: 1.6; }
 .notice.warning { background: var(--warning-bg); color: var(--warning); }
 .notice.info { background: var(--surface-2); color: var(--text-2); }

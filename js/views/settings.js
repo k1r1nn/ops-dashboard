@@ -1,5 +1,10 @@
 import { h, setChildren, toast, uid } from "../util.js";
 import { getSettings, saveSettings } from "../store.js";
+import { PLATFORM_CHOICES } from "../platform.js";
+
+function snsChoices(current) {
+  return PLATFORM_CHOICES.includes(current) || !current ? PLATFORM_CHOICES : [...PLATFORM_CHOICES, current];
+}
 
 export function renderSettings(container, onSaved, firstRun = false) {
   const s = getSettings();
@@ -18,8 +23,10 @@ export function renderSettings(container, onSaved, firstRun = false) {
           h("div", { style: "display:flex;gap:8px;" },
             h("label", { class: "field", style: "flex:1;" }, h("span", {}, "表示名"),
               h("input", { type: "text", value: a.name, oninput: (e) => (a.name = e.target.value) })),
-            h("label", { class: "field", style: "width:110px;" }, h("span", {}, "SNS"),
-              h("input", { type: "text", value: a.sns, placeholder: "Threads", oninput: (e) => (a.sns = e.target.value) })),
+            h("label", { class: "field", style: "width:130px;" }, h("span", {}, "SNS"),
+              h("select", { onchange: (e) => (a.sns = e.target.value) },
+                snsChoices(a.sns).map((v) =>
+                  h("option", { value: v, selected: v === a.sns ? "selected" : null }, v)))),
           ),
           h("label", { class: "field" }, h("span", {}, "GitHubリポジトリ（owner/name）"),
             h("input", { type: "text", value: a.repo, placeholder: "owner/repo", oninput: (e) => (a.repo = e.target.value.trim()) })),
