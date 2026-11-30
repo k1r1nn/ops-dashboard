@@ -1,6 +1,7 @@
 import { h, setChildren, modal, toast, confirmDialog, relativeDay, datePart, timePart, isLocked, parseJst, formatJst, fmtNum, firstLine, nowJstString } from "./util.js";
 import { transition, retime, updatePost, addRequest } from "./data.js";
 import { activeAccount } from "./store.js";
+import { checkSensitive, sensitiveMessage } from "./sensitive.js";
 
 export const STATUS_LABEL = {
   draft: ["承認待ち", "warning"],
@@ -45,6 +46,10 @@ function fromDatetimeLocal(v) {
 
 export function postSections(item, { noImages = false } = {}) {
   const frag = [];
+  const sens = checkSensitive(item);
+  if (sens.level !== "none") {
+    frag.push(h("div", { class: `notice ${sens.level === "high" ? "danger" : "warning"}`, style: "white-space:pre-wrap;" }, `⚠️ ${sensitiveMessage(sens)}`));
+  }
   frag.push(h("div", { class: "section-label" }, "本文"));
   frag.push(h("p", { class: "post-body" }, item.text || "（本文なし）"));
   const imgs = item.image_urls || [];
@@ -117,6 +122,8 @@ export function openPostDetail(item, onChanged) {
   if (item.status === "draft") {
     actions.push(
       h("button", { class: "btn primary", onclick: async () => {
+        const sens = checkSensitive(item);
+        if (sens.level === "high" && !(await confirmDialog("ガイドラインに引っかかる可能性があります", sensitiveMessage(sens), "それでも進む"))) return;
         if (await confirmDialog("承認しますか？", `${whenLabel(item)} に予約されます。\n承認後は予約時刻に自動投稿されます`)) {
           await run("承認", () => transition(account, item, "approve"));
         }
@@ -256,6 +263,14 @@ export function openPostEditor(item, onChanged) {
     }
     if (/https?:\/\//.test(edits.comment) && !/(PR|ＰＲ|広告|プロモーション)/.test(edits.comment)) {
       if (!(await confirmDialog("開示表記がありません", "コメント欄②にリンクがありますがPR表記が見当たりません。このままだと検疫で投稿が停止されます。戻って直すことをおすすめします", "このまま保存"))) {
+        busy = false;
+        return;
+      }
+    }
+    // Threadsの自殺・自傷・摂食障害ガイドライン（18歳未満非表示）対策
+    const sens = checkSensitive(edits);
+    if (sens.level === "high" && (alsoApprove || isPending)) {
+      if (!(await confirmDialog("ガイドラインに引っかかる可能性があります", sensitiveMessage(sens), "このまま保存"))) {
         busy = false;
         return;
       }

@@ -1,6 +1,7 @@
 import { h, setChildren, toast, confirmDialog, nowJstString } from "../util.js";
 import { loadQueue, transition } from "../data.js";
 import { activeAccount } from "../store.js";
+import { checkSensitive, sensitiveMessage } from "../sensitive.js";
 import { postSections, whenLabel, openPostEditor, openRejectDialog, imagePicker } from "../postui.js";
 
 export async function renderApprove(container, rerender) {
@@ -47,6 +48,8 @@ function draftCard(item, rerender) {
         decided_at: nowJstString(),
       };
     }
+    const sens = checkSensitive(item);
+    if (sens.level === "high" && !(await confirmDialog("ガイドラインに引っかかる可能性があります", sensitiveMessage(sens), "それでも進む"))) return;
     if (!(await confirmDialog("承認しますか？", `${whenLabel(item)} に予約されます。\n承認後は予約時刻に自動投稿されます${picker ? `\n添付画像: ${edits.image_urls.length}枚（選択順）` : ""}`))) return;
     busy = true;
     approveBtn.disabled = true;
